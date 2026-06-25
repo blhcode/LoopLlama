@@ -1,0 +1,4 @@
+[2026-06-25T20:28:04] === auto-repair cycle 1/1 ===
+[2026-06-25T20:28:04] $ pytest -q
+[2026-06-25T20:28:05] $ /home/isaiah/Projects/LoopLlama/backend/.venv/bin/python scripts/smoke_check.py
+[2026-06-25T20:28:07] cycle_passed

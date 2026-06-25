@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LoopLlama</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>LoopLlama</h1>
+      <p class="subtitle">Local-first chat with self-verification loops.</p>
+
+      <label class="toggle-row">
+        <input type="checkbox" id="showReasoning" checked />
+        Show reasoning summary (expanded-safe)
+      </label>
+
+      <div id="chat" class="chat"></div>
+
+      <form id="chatForm" class="composer">
+        <textarea id="message" placeholder="Ask LoopLlama anything... (Enter to send, Shift+Enter for new line)" required></textarea>
+        <button type="submit">Send</button>
+      </form>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
