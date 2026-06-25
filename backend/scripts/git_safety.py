@@ -49,6 +49,26 @@ def revert_to(revision: str) -> None:
     _run(["git", "reset", "--hard", revision])
 
 
+def current_revision() -> str | None:
+    result = _run(["git", "rev-parse", "HEAD"], check=False)
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip()
+
+
+def resolve_revision(revision: str) -> str:
+    if revision != "no_changes":
+        return revision
+    return current_revision() or "no_changes"
+
+
+def diff_revisions(from_revision: str, to_revision: str = "HEAD") -> str:
+    if from_revision == "no_changes":
+        return ""
+    result = _run(["git", "diff", from_revision, to_revision], check=False)
+    return result.stdout or ""
+
+
 def changed_files_since(revision: str) -> list[str]:
     if revision == "no_changes":
         return []

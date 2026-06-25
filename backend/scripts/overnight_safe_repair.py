@@ -6,13 +6,12 @@ Overnight safe repair mode:
 - attempts Ollama repairs only when needed
 - auto-reverts failed repair attempts
 - keeps only passing changes
-- writes morning report
+- writes full per-run audit trail + morning report pointer
 """
 
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 import time
 from datetime import datetime
@@ -23,22 +22,18 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from auto_repair_loop import attempt_repair, log, run_cycle
+from auto_repair_loop import attempt_repair, log, run_cycle, set_active_recorder
 from git_safety import (
     changed_files_since,
     checkpoint,
     create_overnight_branch,
+    current_revision,
     ensure_git_repo,
     is_git_repo,
+    resolve_revision,
     revert_to,
 )
-
-REPORT_FILE = ROOT / "scripts" / "overnight_report.md"
-
-
-def write_report(lines: list[str]) -> None:
-    REPORT_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"\nReport written: {REPORT_FILE}")
+from run_recorder import RunRecorder
 
 
 def main() -> int:
@@ -48,87 +43,127 @@ def main() -> int:
     parser.add_argument("--repairs-per-cycle", type=int, default=1, help="Repair attempts per failed cycle")
     args = parser.parse_args()
 
-    started = datetime.now()
-    deadline = time.time() + args.max_hours * 3600
-    report: list[str] = [
-        "# LoopLlama Overnight Report",
-        f"- started: {started.isoformat(timespec='seconds')}",
-        f"- max_hours: {args.max_hours}",
-        "",
-    ]
-
-    if not is_git_repo():
-        ensure_git_repo()
-
-    branch = create_overnight_branch()
-    base_revision = checkpoint("overnight: baseline checkpoint")
-    report.append(f"- branch: `{branch}`")
-    report.append(f"- baseline: `{base_revision}`")
-    report.append("")
-
-    # First pass: if already healthy, exit quickly.
-    code, output = run_cycle()
-    if code == 0:
-        report.extend(["## Result", "- status: already passing", "- repairs_applied: 0"])
-        write_report(report)
-        return 0
-
-    repairs_kept = 0
-    repairs_reverted = 0
-    cycle = 0
-
-    while cycle < args.cycles and time.time() < deadline:
-        cycle += 1
-        log(f"overnight cycle {cycle}/{args.cycles}")
-        pre_revision = checkpoint(f"overnight: pre-repair cycle {cycle}")
-
-        for attempt in range(1, args.repairs_per_cycle + 1):
-            if not attempt_repair(output):
-                break
-            repaired_this_cycle = True
-            code, output = run_cycle()
-            if code == 0:
-                checkpoint(f"overnight: repair kept cycle {cycle}")
-                repairs_kept += 1
-                report.append(f"- kept repair at cycle {cycle} (attempt {attempt})")
-                report.append("## Result")
-                report.append("- status: repaired and passing")
-                report.append(f"- repairs_kept: {repairs_kept}")
-                report.append(f"- repairs_reverted: {repairs_reverted}")
-                report.append(f"- changed_files: {', '.join(changed_files_since(base_revision)) or 'none'}")
-                write_report(report)
-                return 0
-
-            if pre_revision != "no_changes":
-                revert_to(pre_revision)
-                repairs_reverted += 1
-                report.append(f"- reverted failed repair at cycle {cycle} attempt {attempt}")
-                code, output = run_cycle()
-
-        if code == 0:
-            report.extend(
-                [
-                    "## Result",
-                    "- status: passing after revert",
-                    f"- repairs_kept: {repairs_kept}",
-                    f"- repairs_reverted: {repairs_reverted}",
-                ]
-            )
-            write_report(report)
-            return 0
-
-    report.extend(
-        [
-            "## Result",
-            "- status: stopped without full pass",
-            f"- repairs_kept: {repairs_kept}",
-            f"- repairs_reverted: {repairs_reverted}",
-            f"- changed_files: {', '.join(changed_files_since(base_revision)) or 'none'}",
-            "- action: review branch or reset to baseline",
-        ]
+    recorder = RunRecorder(
+        mode="overnight",
+        max_hours=args.max_hours,
+        max_cycles=args.cycles,
+        repairs_per_cycle=args.repairs_per_cycle,
     )
-    write_report(report)
-    return 1
+    set_active_recorder(recorder)
+
+    extra_notes: list[str] = []
+    status = "unknown"
+    exit_code = 1
+    deadline = time.time() + args.max_hours * 3600
+
+    try:
+        if not is_git_repo():
+            ensure_git_repo()
+
+        branch = create_overnight_branch()
+        base_revision = resolve_revision(checkpoint("overnight: baseline checkpoint"))
+        recorder.set_git_context(branch=branch, baseline_revision=base_revision)
+
+        code, output = run_cycle(label="initial")
+        if code == 0:
+            status = "already_passing"
+            exit_code = 0
+            recorder.finalize(
+                status=status,
+                final_revision=current_revision(),
+                changed_files=[],
+            )
+            print(f"\nFull record: {recorder.run_dir}")
+            return exit_code
+
+        recorder.save_failure("initial-check", output, exit_code=code)
+
+        repairs_kept = 0
+        repairs_reverted = 0
+        cycle = 0
+
+        while cycle < args.cycles and time.time() < deadline:
+            cycle += 1
+            log(f"overnight cycle {cycle}/{args.cycles}")
+            pre_revision = resolve_revision(checkpoint(f"overnight: pre-repair cycle {cycle}"))
+
+            for attempt in range(1, args.repairs_per_cycle + 1):
+                attempt_label = f"cycle-{cycle:03d}-attempt-{attempt}"
+                if not attempt_repair(
+                    output,
+                    label=attempt_label,
+                    cycle=cycle,
+                    attempt=attempt,
+                    pre_revision=pre_revision,
+                ):
+                    extra_notes.append(f"- cycle {cycle} attempt {attempt}: no repair applied")
+                    break
+
+                code, output = run_cycle(label=f"{attempt_label}-post")
+                if code == 0:
+                    kept_revision = resolve_revision(checkpoint(f"overnight: repair kept cycle {cycle}"))
+                    repairs_kept += 1
+                    recorder.record_repair_outcome(attempt_label, kept=True, post_check_exit_code=0)
+                    status = "repaired_and_passing"
+                    exit_code = 0
+                    recorder.finalize(
+                        status=status,
+                        final_revision=kept_revision,
+                        changed_files=changed_files_since(base_revision),
+                        extra_report_lines=[
+                            f"- kept repair at cycle {cycle} (attempt {attempt})",
+                            f"- repairs_kept: {repairs_kept}",
+                            f"- repairs_reverted: {repairs_reverted}",
+                        ],
+                    )
+                    print(f"\nFull record: {recorder.run_dir}")
+                    return exit_code
+
+                failure_path = recorder.save_failure(f"{attempt_label}-post", output, exit_code=code)
+                if pre_revision != "no_changes":
+                    revert_to(pre_revision)
+                    repairs_reverted += 1
+                    recorder.record_repair_outcome(
+                        attempt_label,
+                        kept=False,
+                        post_check_exit_code=code,
+                        failure_path=failure_path,
+                        reverted_to=pre_revision,
+                    )
+                    extra_notes.append(f"- reverted failed repair at cycle {cycle} attempt {attempt}")
+                    code, output = run_cycle(label=f"cycle-{cycle:03d}-after-revert")
+
+            if code == 0:
+                status = "passing_after_revert"
+                exit_code = 0
+                recorder.finalize(
+                    status=status,
+                    final_revision=current_revision(),
+                    changed_files=changed_files_since(base_revision),
+                    extra_report_lines=[
+                        f"- repairs_kept: {repairs_kept}",
+                        f"- repairs_reverted: {repairs_reverted}",
+                    ],
+                )
+                print(f"\nFull record: {recorder.run_dir}")
+                return exit_code
+
+        status = "stopped_without_full_pass"
+        recorder.finalize(
+            status=status,
+            final_revision=current_revision(),
+            changed_files=changed_files_since(base_revision),
+            extra_report_lines=extra_notes
+            + [
+                f"- repairs_kept: {repairs_kept}",
+                f"- repairs_reverted: {repairs_reverted}",
+                "- action: review branch or run revert.sh in the run directory",
+            ],
+        )
+        print(f"\nFull record: {recorder.run_dir}")
+        return 1
+    finally:
+        set_active_recorder(None)
 
 
 if __name__ == "__main__":

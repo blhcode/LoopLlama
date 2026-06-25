@@ -142,15 +142,41 @@ What it does:
 5. **Reverts immediately** if a repair does not pass all checks.
 6. **Keeps** only repairs that pass every gate.
 7. Stops after `--max-hours` or `--cycles`.
-8. Writes a morning report: `backend/scripts/overnight_report.md`
+8. Writes a **full per-run record** under `backend/scripts/overnight_runs/<run_id>/`.
+9. Updates `backend/scripts/overnight_report.md` as a pointer to the latest run.
 
-| Mode | Supervision | Can fix code | Auto-revert on bad patch |
-|------|-------------|--------------|--------------------------|
-| `testing_loop.py` | Low | No | N/A |
-| `auto_repair_loop.py` | Medium | Yes | No |
-| `overnight_safe_repair.py` | **None** | Yes | **Yes** |
+### Full local record (every run)
 
-In the morning: read `overnight_report.md`, review the overnight branch, merge if happy, or `git checkout main && git branch -D <branch>` to discard.
+Each run creates its own directory:
+
+```
+backend/scripts/overnight_runs/20260625-203435/
+  run_meta.json          # run config + git SHAs + outcome
+  manifest.jsonl         # machine-readable event timeline (one JSON per line)
+  report.md              # human summary
+  agent_summary.md       # revert/review guide for Cursor agents
+  revert.sh              # one-command rollback to baseline
+  logs/console.log       # full console output
+  failures/              # test output for every failed check
+  patches/               # raw LLM responses + applied file snapshots
+  diffs/                 # git diffs per repair attempt
+```
+
+`backend/scripts/overnight_runs/latest` symlinks to the most recent run.
+
+For auto-repair without overnight git safety, add `--record`:
+
+```bash
+python scripts/auto_repair_loop.py --cycles 5 --record
+```
+
+| Mode | Supervision | Can fix code | Auto-revert on bad patch | Full record |
+|------|-------------|--------------|--------------------------|-------------|
+| `testing_loop.py` | Low | No | N/A | No |
+| `auto_repair_loop.py` | Medium | Yes | No | With `--record` |
+| `overnight_safe_repair.py` | **None** | Yes | **Yes** | **Always** |
+
+In the morning: open `overnight_report.md` (points at latest run), read `agent_summary.md`, run `revert.sh` if you want to undo, or point Cursor at the run folder for selective review.
 
 ## Limitations
 

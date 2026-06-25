@@ -2,3 +2,5 @@
 [2026-06-25T20:28:04] $ pytest -q
 [2026-06-25T20:28:05] $ /home/isaiah/Projects/LoopLlama/backend/.venv/bin/python scripts/smoke_check.py
 [2026-06-25T20:28:07] cycle_passed
+[2026-06-25T20:34:35] $ pytest -q
+[2026-06-25T20:34:36] $ /home/isaiah/Projects/LoopLlama/backend/.venv/bin/python scripts/smoke_check.py
