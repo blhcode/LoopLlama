@@ -358,6 +358,7 @@ class RunRecorder:
                 agent_lines.append("")
         else:
             agent_lines.append("- No repair attempts in this run.")
+            agent_lines.append("")
 
         agent_lines.extend(
             [
