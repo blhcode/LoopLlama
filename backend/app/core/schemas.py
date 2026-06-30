@@ -63,9 +63,15 @@ class LoopIterationLog(BaseModel):
     elapsed_ms: float
 
 
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
 class ChatRequest(BaseModel):
     message: str
     show_reasoning_summary: bool = True
+    history: list[ChatMessage] = Field(default_factory=list)
 
 
 class ReasoningSummary(BaseModel):
@@ -73,6 +79,8 @@ class ReasoningSummary(BaseModel):
     improvement_loops_run: int
     confirmation_loops_run: int
     confirmation_passes: int
+    final_confirmation_loops_run: int = 0
+    final_confirmation_passes: int = 0
     issue_categories_fixed: list[str]
     quality_deltas: list[float]
     confidence_deltas: list[float]

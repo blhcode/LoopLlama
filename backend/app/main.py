@@ -6,7 +6,7 @@ from app.api.chat import router as chat_router
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="LoopLlama", version="0.1.0")
+    app = FastAPI(title="LoopLlama", version="0.2.0", description="Local-first chat with self-verification loops")
 
     app.add_middleware(
         CORSMiddleware,

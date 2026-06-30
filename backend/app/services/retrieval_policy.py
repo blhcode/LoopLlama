@@ -22,8 +22,86 @@ OPINION_HINTS = [
 
 CREATIVE_HINTS = ["story", "fantasy", "roleplay", "make believe", "fictional", "dragon", "wizard"]
 
+CREATIVE_FOLLOW_HINTS = [
+    "storyline",
+    "story line",
+    "plot summary",
+    "plot",
+    "what happens next",
+    "continue the story",
+    "more of the story",
+    "expand the story",
+    "expand on the story",
+    "chapter",
+    "narrative",
+    "wyrm",
+    "ember queen",
+]
+
+EXPAND_HINTS = ["expand", "more detail", "tell me more", "go deeper", "elaborate", "continue"]
+
+FACTUAL_FOLLOW_HINTS = [
+    "mars",
+    "habitab",
+    "radiation",
+    "atmosphere",
+    "scientist",
+    "ai safety",
+    "public opinion",
+    "public belief",
+    "survey",
+    "source",
+    "cite",
+]
+
 FACTUAL_HINTS = ["when", "where", "who", "what is", "latest", "statistics", "evidence", "research"]
 MIXED_HINTS = ["part 1", "part 2", "part 3", "scientists", "habitability", "sources", "references", "cite"]
+
+
+def _history_text(history: list) -> str:
+    return " ".join(item.content for item in history).lower()
+
+
+def decide_retrieval_for_turn(user_message: str, history: list | None = None) -> RetrievalDecision:
+    """Classify the latest turn only — do not re-trigger mixed mode from prior assistant text."""
+    if not history:
+        return decide_retrieval(user_message)
+
+    text = user_message.lower()
+    prior = _history_text(history)
+
+    factual_in_latest = any(h in text for h in FACTUAL_HINTS + PUBLIC_BELIEF_HINTS + FACTUAL_FOLLOW_HINTS)
+    creative_in_latest = any(h in text for h in CREATIVE_HINTS + CREATIVE_FOLLOW_HINTS)
+    expand_request = any(h in text for h in EXPAND_HINTS)
+    prior_creative = any(h in prior for h in CREATIVE_HINTS) or "fantasy story" in prior or "**fantasy" in prior
+
+    if not factual_in_latest and prior_creative:
+        if creative_in_latest or expand_request:
+            return RetrievalDecision(
+                should_search=False,
+                mode=RetrievalMode.creative_fantasy,
+                reason="Creative follow-up on prior fiction",
+            )
+
+    if expand_request and not factual_in_latest:
+        if ("mars" in prior or "habitab" in prior) and any(
+            w in text for w in ["mars", "radiation", "atmosphere", "habitab", "that section", "that part"]
+        ):
+            return RetrievalDecision(
+                should_search=True,
+                mode=RetrievalMode.factual,
+                reason="Factual follow-up on prior Mars content",
+            )
+        if ("ai safety" in prior or "public view" in prior) and any(
+            w in text for w in ["ai", "safety", "public", "opinion", "belief", "that section", "that part"]
+        ):
+            return RetrievalDecision(
+                should_search=True,
+                mode=RetrievalMode.public_belief_request,
+                reason="Factual follow-up on prior public-opinion content",
+            )
+
+    return decide_retrieval(user_message)
 
 
 def decide_retrieval(user_message: str) -> RetrievalDecision:

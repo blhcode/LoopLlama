@@ -14,6 +14,11 @@ configure_logging()
 async def chat(payload: ChatRequest) -> ChatResponse:
     controller = LoopController(llm_client=OllamaClient(), retriever=DuckDuckGoRetriever())
     try:
-        return await controller.run_chat_turn(payload.message, payload.show_reasoning_summary)
+        return await controller.run_chat_turn(
+            payload.message,
+            payload.show_reasoning_summary,
+            history=payload.history,
+        )
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"LoopLlama failed: {exc}") from exc
+        detail = str(exc).strip() or type(exc).__name__
+        raise HTTPException(status_code=500, detail=f"LoopLlama failed: {detail}") from exc

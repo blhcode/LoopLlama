@@ -11,6 +11,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from app.core.config import settings
 from app.services.retrieval_policy import decide_retrieval
 from app.services.web_retrieval import DuckDuckGoRetriever
 
@@ -53,8 +54,7 @@ async def main() -> int:
     ok = True
     ok &= check_policy()
     ok &= await check_retrieval()
-    ollama_url = "http://192.168.1.233:11434/api/chat"
-    ok &= await check_ollama(ollama_url)
+    ok &= await check_ollama(settings.ollama_chat_url)
     print(json.dumps({"ok": ok}))
     return 0 if ok else 1
 

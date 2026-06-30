@@ -1,5 +1,32 @@
+# Python
 __pycache__/
-*.pyc
-.env
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
 backend/.venv/
+
+# Environment
+.env
+.env.local
+
+# Test / tooling
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Local run artifacts
+backend/scripts/overnight_runs/
+backend/scripts/strict_eval_runs/
+backend/scripts/repair_log.txt

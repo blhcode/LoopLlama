@@ -23,9 +23,9 @@ def test_build_evidence_fallback_for_mixed_prompt():
     answer = build_evidence_fallback_answer(prompt, evidence)
     assert "Fantasy Story" in answer
     assert "Mars Habitability" in answer
-    assert "AI Safety" in answer
+    assert "Public Views" in answer
+    assert "Storyline" in answer
     assert "https://en.wikipedia.org/wiki/Planetary_habitability" in answer
-    assert "https://en.wikipedia.org/wiki/AI_safety" in answer
     assert passes_structural_gate(answer, prompt)
 
 

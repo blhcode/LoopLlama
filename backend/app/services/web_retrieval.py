@@ -46,6 +46,13 @@ class DuckDuckGoRetriever:
         if not settings.ddg_enabled:
             return []
 
+        try:
+            return await self._search(query, max_results=max_results)
+        except Exception:
+            wiki = await wikipedia_summary_search(query, max_results=max_results)
+            return wiki[:max_results]
+
+    async def _search(self, query: str, max_results: int = 5) -> list[WebEvidence]:
         for search_query in build_search_variants(query):
             results = await self._search_text(search_query, max_results=max_results)
             if not results:
@@ -104,10 +111,13 @@ class DuckDuckGoRetriever:
     async def _search_instant(self, query: str, max_results: int) -> list[WebEvidence]:
         url = f"https://api.duckduckgo.com/?q={quote_plus(query)}&format=json&no_html=1&skip_disambig=1"
         headers = {"User-Agent": "LoopLlama/0.1 (local research assistant)"}
-        async with httpx.AsyncClient(timeout=settings.ddg_timeout_seconds, headers=headers) as client:
-            response = await client.get(url)
-            response.raise_for_status()
-            payload = response.json()
+        try:
+            async with httpx.AsyncClient(timeout=settings.ddg_timeout_seconds, headers=headers) as client:
+                response = await client.get(url)
+                response.raise_for_status()
+                payload = response.json()
+        except Exception:
+            return []
 
         evidences: list[WebEvidence] = []
         abstract = payload.get("AbstractText")

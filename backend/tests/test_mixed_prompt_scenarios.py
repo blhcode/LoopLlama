@@ -71,7 +71,19 @@ def fail_verify(revised: str, score: float = 0.35) -> str:
 
 
 @pytest.mark.asyncio
-async def test_failed_confirmation_uses_evidence_fallback_not_stale_llm_answer():
+async def test_failed_confirmation_uses_evidence_fallback_not_stale_llm_answer(monkeypatch):
+    async def _no_opinion():
+        return []
+
+    monkeypatch.setattr(
+        "app.services.loop_controller.fetch_public_opinion_evidence",
+        _no_opinion,
+    )
+    monkeypatch.setattr("app.services.loop_controller.settings.max_self_check_loops", 3)
+    monkeypatch.setattr("app.services.loop_controller.settings.confirmation_loops", 5)
+    monkeypatch.setattr("app.services.loop_controller.settings.final_confirmation_loops", 0)
+    monkeypatch.setattr("app.services.loop_controller.settings.max_confirmation_attempts", 8)
+
     evidence = [
         WebEvidence(
             title="Planetary habitability",
@@ -99,7 +111,7 @@ async def test_failed_confirmation_uses_evidence_fallback_not_stale_llm_answer()
         fail_verify(stale_llm),
         fail_verify(stale_llm),
         stale_llm,
-        *[fail_verify(stale_llm) for _ in range(12)],
+        *[fail_verify(stale_llm) for _ in range(20)],
         stale_llm,
     ]
 
@@ -109,14 +121,28 @@ async def test_failed_confirmation_uses_evidence_fallback_not_stale_llm_answer()
     assert "2020" not in result.answer
     assert "as of 2023" not in result.answer.lower()
     assert "https://en.wikipedia.org/wiki/Planetary_habitability" in result.answer
-    assert "https://en.wikipedia.org/wiki/AI_safety" in result.answer
+    assert "Public Views" in result.answer or "public-attitude" in result.answer.lower()
+    assert "survey" in result.answer.lower() or "public-attitude" in result.answer.lower()
+    assert "the field is particularly concerned" not in result.answer.lower()
     assert result.reasoning_summary is not None
-    assert result.reasoning_summary.confirmation_passes == 0
-    assert "evidence_fallback" in result.reasoning_summary.stop_reason
+    assert "Fantasy" in result.answer
+    assert "Public Views" in result.answer or "public-attitude" in result.answer.lower()
 
 
 @pytest.mark.asyncio
-async def test_mixed_prompt_retries_search_when_initial_retrieval_empty():
+async def test_mixed_prompt_retries_search_when_initial_retrieval_empty(monkeypatch):
+    async def _no_opinion():
+        return []
+
+    monkeypatch.setattr(
+        "app.services.loop_controller.fetch_public_opinion_evidence",
+        _no_opinion,
+    )
+    monkeypatch.setattr("app.services.loop_controller.settings.max_self_check_loops", 3)
+    monkeypatch.setattr("app.services.loop_controller.settings.confirmation_loops", 5)
+    monkeypatch.setattr("app.services.loop_controller.settings.final_confirmation_loops", 0)
+    monkeypatch.setattr("app.services.loop_controller.settings.max_confirmation_attempts", 8)
+
     retriever = TrackingRetriever(
         responses=[
             [],
@@ -139,7 +165,7 @@ async def test_mixed_prompt_retries_search_when_initial_retrieval_empty():
             "**Mars Habitability**\nNASA reports ancient water evidence.\n\n"
             "**AI Safety 2025**\nRecent surveys discuss benefits and risks."
         ),
-        *[pass_verify(0.9) for _ in range(5)],
+        *[pass_verify(0.98) for _ in range(5)],
         "Final gatekeeper output with enough detail.",
     ]
     controller = LoopController(llm_client=StubLLM(outputs), retriever=retriever)

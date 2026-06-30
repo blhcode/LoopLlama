@@ -24,4 +24,7 @@ def strip_disallowed_phrases(text: str) -> str:
     }
     for pattern, repl in replacements.items():
         cleaned = re.sub(pattern, repl, cleaned, flags=re.IGNORECASE | re.DOTALL)
+    cleaned = re.sub(r"\.\.+", ".", cleaned)
+    cleaned = re.sub(r"\s+\.", ".", cleaned)
+    cleaned = re.sub(r"\.\s+\.", ".", cleaned)
     return cleaned.strip()

@@ -6,3 +6,5 @@
 [2026-06-25T20:34:36] $ /home/isaiah/Projects/LoopLlama/backend/.venv/bin/python scripts/smoke_check.py
 [2026-06-25T20:40:54] $ pytest -q
 [2026-06-25T20:40:55] $ /home/isaiah/Projects/LoopLlama/backend/.venv/bin/python scripts/smoke_check.py
+[2026-06-25T20:53:06] $ pytest -q
+[2026-06-25T20:53:07] $ /home/isaiah/Projects/LoopLlama/backend/.venv/bin/python scripts/smoke_check.py

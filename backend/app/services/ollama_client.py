@@ -11,6 +11,7 @@ class OllamaClient:
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
+            "keep_alive": settings.ollama_keep_alive,
         }
         async with httpx.AsyncClient(timeout=settings.request_timeout_seconds) as client:
             response = await client.post(settings.ollama_chat_url, json=payload)

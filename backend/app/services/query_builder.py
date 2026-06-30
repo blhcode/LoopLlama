@@ -77,6 +77,8 @@ def build_search_variants(user_message: str) -> list[str]:
     ):
         variants.append("ai safety public opinion 2025 survey pew")
         variants.append("public views artificial intelligence risks 2025")
+        variants.append("pew research center views artificial intelligence 2024 2025")
+        variants.append("public attitudes toward ai safety survey")
     if "fantasy" in lower and ("mars" in lower or "scientist" in lower):
         variants.append("mars planetary science habitability facts")
     if "references" in lower or "sources" in lower or "cite" in lower:

@@ -13,11 +13,10 @@ class StubLLM:
         self.responses = [
             "Draft",
             '{"issues_found":[],"severity":"low","confidence":0.95,"revised_answer":"Improved answer with enough detail to be useful.","quality_score":0.95,"should_continue":false}',
-            '{"issues_found":[],"severity":"low","confidence":0.95,"revised_answer":"Confirmed answer with enough detail to be useful.","quality_score":0.95,"should_continue":false}',
-            '{"issues_found":[],"severity":"low","confidence":0.95,"revised_answer":"Confirmed answer with enough detail to be useful.","quality_score":0.95,"should_continue":false}',
-            '{"issues_found":[],"severity":"low","confidence":0.95,"revised_answer":"Confirmed answer with enough detail to be useful.","quality_score":0.95,"should_continue":false}',
-            '{"issues_found":[],"severity":"low","confidence":0.95,"revised_answer":"Confirmed answer with enough detail to be useful.","quality_score":0.95,"should_continue":false}',
-            '{"issues_found":[],"severity":"low","confidence":0.95,"revised_answer":"Confirmed answer with enough detail to be useful.","quality_score":0.95,"should_continue":false}',
+            *[
+                '{"issues_found":[],"severity":"low","confidence":0.98,"revised_answer":"Confirmed answer with enough detail to be useful.","quality_score":0.98,"should_continue":false}'
+                for _ in range(20)
+            ],
             "Final answer with enough detail to be useful.",
         ]
         self.i = 0
@@ -30,6 +29,11 @@ class StubLLM:
 
 def test_chat_route_with_dependency_override(monkeypatch):
     from app.api import chat as chat_module
+    from app.services import loop_controller as lc
+
+    monkeypatch.setattr(lc.settings, "max_self_check_loops", 2)
+    monkeypatch.setattr(lc.settings, "confirmation_loops", 3)
+    monkeypatch.setattr(lc.settings, "final_confirmation_loops", 0)
 
     original_controller = chat_module.LoopController
 
@@ -37,8 +41,13 @@ def test_chat_route_with_dependency_override(monkeypatch):
         def __init__(self, llm_client, retriever):
             self.inner = original_controller(StubLLM(), StubRetriever())
 
-        async def run_chat_turn(self, user_message: str, show_reasoning_summary: bool = False):
-            return await self.inner.run_chat_turn(user_message, show_reasoning_summary)
+        async def run_chat_turn(
+            self,
+            user_message: str,
+            show_reasoning_summary: bool = False,
+            history=None,
+        ):
+            return await self.inner.run_chat_turn(user_message, show_reasoning_summary, history=history or [])
 
     monkeypatch.setattr(chat_module, "LoopController", FakeLoopController)
 

@@ -1,6 +1,7 @@
 import re
 
 from app.core.schemas import WebEvidence
+from app.services.strict_synthesis import build_strict_mixed_answer
 
 
 def _pick_evidence(evidence: list[WebEvidence], terms: list[str]) -> WebEvidence | None:
@@ -33,6 +34,10 @@ def build_evidence_fallback_answer(
     evidence: list[WebEvidence],
     existing_answer: str = "",
 ) -> str:
+    strict = build_strict_mixed_answer(user_message, evidence, existing_answer=existing_answer)
+    if strict:
+        return strict
+
     lower = user_message.lower()
     sections: list[str] = []
 
@@ -77,10 +82,6 @@ def build_evidence_fallback_answer(
 
 
 def passes_structural_gate(answer: str, user_message: str) -> bool:
-    from app.services.structural_audit import audit_answer
+    from app.services.requirement_validator import passes_deterministic_gate
 
-    if not answer.strip():
-        return False
-    if answer.strip().startswith("{") and answer.strip().endswith("}"):
-        return False
-    return len(audit_answer(answer, user_message)) == 0
+    return passes_deterministic_gate(answer, user_message)

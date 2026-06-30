@@ -19,6 +19,14 @@ body {
   color: #9fb0c0;
 }
 
+.beta {
+  color: #7eb8ff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .toggle-row {
   display: flex;
   align-items: center;
